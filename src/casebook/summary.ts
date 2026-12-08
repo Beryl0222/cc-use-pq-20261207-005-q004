@@ -4,7 +4,8 @@ import type { Comparison } from '../compare/evidence.js';
 import type { Span } from '../text/source.js';
 
 export type DeskReason = 'text-gap' | 'material-conflict' | 'measurement-conflict' |
-  'unclear-certificate' | 'attribute-conflict' | 'possible-claim' | 'unbound-part';
+  'unclear-certificate' | 'attribute-conflict' | 'possible-claim' | 'unbound-part' |
+  'scope-uncertain';
 
 interface Item {
   caseId: string;
@@ -17,9 +18,14 @@ interface Item {
 }
 
 function itemFromIssue(caseId: string, side: Item['side'], issue: Issue): Item {
-  const reason: DeskReason = issue.rule === 'unbound-part' ? 'unbound-part' : 'text-gap';
+  const reason: DeskReason = issue.rule === 'unbound-part'
+    ? 'unbound-part'
+    : issue.rule === 'unresolved-scope'
+      ? 'scope-uncertain'
+      : 'text-gap';
   return {
-    caseId, side, reason, priority: reason === 'text-gap' ? 3 : 2,
+    caseId, side, reason,
+    priority: reason === 'text-gap' ? 3 : 2,
     span: issue.span, message: issue.detail
   };
 }
@@ -52,6 +58,7 @@ function priority(reason: DeskReason): number {
       return 1;
     case 'unclear-certificate':
     case 'unbound-part':
+    case 'scope-uncertain':
       return 2;
     case 'text-gap':
       return 3;

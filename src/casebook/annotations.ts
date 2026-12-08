@@ -11,6 +11,7 @@ export interface Label {
   end: number;
   outcome: Relation;
   part: string | null;
+  layer: string | null;
 }
 
 export interface Annotation {
@@ -40,7 +41,7 @@ const outcomes = ['supported','contradicted','inconclusive','unasserted'] as con
 
 function label(value: unknown): Label {
   const data = record(value, '标注');
-  keys(data, ['feature','mode','start','end','outcome','part']);
+  keys(data, ['feature','mode','start','end','outcome','part','layer']);
   const start = integer(data.start, 0, 19_999, '起始位置');
   const end = integer(data.end, start + 1, 20_000, '结束位置');
   return {
@@ -48,12 +49,13 @@ function label(value: unknown): Label {
     mode: oneOf(data.mode, modes, '陈述模式'),
     start, end,
     outcome: oneOf(data.outcome, outcomes, '结论'),
-    part: data.part === null ? null : identifier(data.part, '部件')
+    part: data.part === null ? null : identifier(data.part, '部件'),
+    layer: data.layer === undefined || data.layer === null ? null : identifier(data.layer, '层范围')
   };
 }
 
 function key(label: Label): string {
-  return JSON.stringify([label.feature,label.mode,label.start,label.end,label.part]);
+  return JSON.stringify([label.feature,label.mode,label.start,label.end,label.part,label.layer]);
 }
 
 export function annotation(value: unknown): Annotation {
@@ -77,7 +79,7 @@ export function annotation(value: unknown): Annotation {
 function fromReport(report: AuditReport): Label[] {
   const comparisons = new Map(report.comparisons.map((row) => [row.claimId, row.result]));
   return report.listing.claims.map((claim) => ({
-    feature: claim.feature, mode: claim.mode, part: claim.part,
+    feature: claim.feature, mode: claim.mode, part: claim.part, layer: claim.layer ?? null,
     start: claim.span.start, end: claim.span.end,
     outcome: comparisons.get(claim.id) ?? 'inconclusive'
   }));

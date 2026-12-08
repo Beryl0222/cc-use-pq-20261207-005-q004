@@ -2,6 +2,7 @@ import { createHash } from 'node:crypto';
 import { Lexicon } from '../text/lexicon.js';
 import type { Claim, Extraction } from '../claims/model.js';
 import { extract } from '../claims/extract.js';
+import { LayerGraph } from '../claims/layers.js';
 import { compare } from '../compare/evidence.js';
 import type { Comparison, Relation } from '../compare/evidence.js';
 import { outputFormat } from '../io/schema.js';
@@ -22,6 +23,7 @@ export interface AuditReport {
   };
   listing: Extraction;
   certificate: Extraction;
+  layerGraph: ReturnType<LayerGraph['graphReport']>;
   comparisons: Comparison[];
   totals: FindingTotals;
   decision: Decision;
@@ -69,10 +71,12 @@ function decide(totals: FindingTotals, listing: Extraction, cert: Extraction): D
 
 export class Auditor {
   private readonly lexicon: Lexicon;
+  private readonly layerGraph: LayerGraph;
   readonly dictionaryDigest: string;
 
   constructor(dictionary: DictionaryData) {
     this.lexicon = new Lexicon(dictionary.revision, dictionary.entries);
+    this.layerGraph = new LayerGraph(dictionary.entries);
     this.dictionaryDigest = fingerprintDictionary(dictionary);
   }
 
@@ -89,7 +93,9 @@ export class Auditor {
         listingDigest: digest(input.listing), certificateDigest: digest(input.certificate),
         dictionaryDigest: this.dictionaryDigest
       },
-      listing, certificate, comparisons, totals,
+      listing, certificate,
+      layerGraph: this.layerGraph.graphReport(),
+      comparisons, totals,
       decision: decide(totals, listing, certificate)
     };
   }
@@ -97,7 +103,7 @@ export class Auditor {
 
 function validateSpans(source: string, items: Claim[]): void {
   for (const claim of items) {
-    for (const span of [claim.span, claim.clause, claim.scope, claim.cue]) {
+    for (const span of [claim.span, claim.clause, claim.scope, claim.cue, claim.layerSpan]) {
       if (span && (span.start < 0 || span.end > source.length || span.start >= span.end ||
         source.slice(span.start, span.end) !== span.text)) {
         throw new Error('原文位置与证据文本不相符：' + claim.id);
@@ -123,13 +129,18 @@ export function verifyEvidence(report: AuditReport, input: BatchItem): void {
   const right = new Map(report.certificate.claims.map((claim) => [claim.id, claim]));
   for (const [i, comparison] of report.comparisons.entries()) {
     const left = report.listing.claims[i];
-    if (left.id !== comparison.claimId || left.part !== comparison.part || left.feature !== comparison.feature) {
+    if (left.id !== comparison.claimId || left.part !== comparison.part ||
+      left.layer !== comparison.layer || left.feature !== comparison.feature) {
       throw new Error('核对记录没有指向对应的声明');
     }
     for (const id of comparison.evidence) {
       const cert = right.get(id);
-      if (!cert || cert.part !== left.part || cert.feature !== left.feature) {
+      const link = comparison.links.find((item) => item.claimId === id);
+      if (!cert || cert.feature !== left.feature || !link) {
         throw new Error('核对记录跨部件或属性使用了证据');
+      }
+      if (cert.part !== left.part && !link.aligned && !link.crossPart) {
+        throw new Error('核对记录跨部件或层范围使用了证据');
       }
     }
   }

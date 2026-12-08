@@ -4,17 +4,21 @@ import { digest } from './audit.js';
 import { reportDigest } from './review.js';
 import type { BatchItem } from '../io/schema.js';
 import type { Span } from '../text/source.js';
-import type { Relation } from '../compare/evidence.js';
+import type { Relation, ScopeLink, ScopeDescriptor } from '../compare/evidence.js';
 
 interface Reference {
   side: 'listing' | 'certificate';
   claimId: string;
   attribute: Claim['feature'];
   part: string | null;
+  layer: string | null;
+  extent: 'complete' | 'local';
+  blanket: boolean;
   mode: Claim['mode'];
   matched: Span;
   clause: Span;
   scope?: Span;
+  layerSpan?: Span;
   cue?: Span;
 }
 
@@ -30,6 +34,7 @@ interface Packet {
   dictionaryDigest: string;
   originReport: string;
   status: AuditReport['decision'];
+  layerGraph: AuditReport['layerGraph'];
   documents: { listing: DocumentCopy; certificate: DocumentCopy };
   references: Reference[];
   verdicts: Array<{
@@ -37,6 +42,8 @@ interface Packet {
     relation: Relation;
     evidence: string[];
     explanation: string;
+    scope: ScopeDescriptor;
+    links: ScopeLink[];
   }>;
 }
 
@@ -46,10 +53,14 @@ function reference(side: Reference['side'], claim: Claim): Reference {
     claimId: claim.id,
     attribute: claim.feature,
     part: claim.part,
+    layer: claim.layer,
+    extent: claim.extent ?? 'complete',
+    blanket: !!claim.blanket,
     mode: claim.mode,
     matched: claim.span,
     clause: claim.clause,
     scope: claim.scope,
+    layerSpan: claim.layerSpan,
     cue: claim.cue
   };
 }
@@ -88,7 +99,7 @@ export function inspectPacket(packet: Packet) {
       throw new Error('证据包包含重复的声明编号');
     }
     const text = packet.documents[row.side].text;
-    for (const span of [row.matched,row.clause,row.scope,row.cue]) {
+    for (const span of [row.matched,row.clause,row.scope,row.layerSpan,row.cue]) {
       if (span) {
         verifySpan(span,text);
       }
@@ -113,10 +124,15 @@ export function inspectPacket(packet: Packet) {
         throw new Error('确定结论缺少鉴定证据');
       }
     }
+    const links = new Map((verdict.links ?? []).map((link) => [link.claimId, link]));
     for (const id of verdict.evidence) {
       const right = byId.get(refKey('certificate',id));
-      if (!right || left.part !== right.part || left.attribute !== right.attribute) {
-        throw new Error('证据不能跨部件或类型使用');
+      const link = links.get(id);
+      if (!right || left.attribute !== right.attribute) {
+        throw new Error('证据不能跨类型使用');
+      }
+      if (left.part !== right.part && !link?.aligned && !link?.crossPart) {
+        throw new Error('证据不能跨部件或层范围使用');
       }
     }
   }
@@ -144,13 +160,15 @@ export function collectPacket(report: AuditReport, input: BatchItem): Packet {
     dictionaryDigest:report.input.dictionaryDigest,
     originReport:reportDigest(report),
     status:report.decision,
+    layerGraph:report.layerGraph,
     documents,
     references:[
       ...report.listing.claims.map((claim) => reference('listing',claim)),
       ...report.certificate.claims.map((claim) => reference('certificate',claim))
     ],
     verdicts:report.comparisons.map((row) => ({
-      claimId:row.claimId, relation:row.result, evidence:[...row.evidence], explanation:row.reason
+      claimId:row.claimId, relation:row.result, evidence:[...row.evidence],
+      explanation:row.reason, scope:row.scope, links:row.links.map((link) => ({ ...link }))
     }))
   };
   inspectPacket(packet);
@@ -184,7 +202,13 @@ export function readPacket(packet: Packet, selected: string, maximum: number) {
     throw new Error('证据包中没有该商品声明');
   }
   const left = packet.references.filter((row) => row.side === 'listing' && row.claimId === selected);
-  const right = packet.references.filter((row) => row.side === 'certificate' && verdict.evidence.includes(row.claimId));
+  // 除机器结论直接采用的证据外，把按层范围分类过的全部证书陈述一并带出，
+  // 编辑可沿原件按 direct/partial/separate 选择复核证据。
+  const usable = new Set([
+    ...verdict.evidence,
+    ...(verdict.links ?? []).map((link) => link.claimId)
+  ]);
+  const right = packet.references.filter((row) => row.side === 'certificate' && usable.has(row.claimId));
   return {
     caseId:packet.caseId,
     report:packet.originReport,

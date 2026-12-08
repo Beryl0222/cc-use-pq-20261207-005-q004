@@ -68,15 +68,26 @@ export function dictionary(value: unknown): DictionaryData {
   }
   const entries: Entry[] = raw.entries.map((value) => {
     const item = record(value, '术语');
-    keys(item, ['kind','code','aliases','parent']);
+    keys(item, ['kind','code','aliases','parent','role','covers']);
     if (!Array.isArray(item.aliases)) {
       throw new Error('术语别名须为数组');
     }
+    const kind = oneOf(item.kind, kinds, '术语类别');
+    const role = item.role === undefined ? undefined : oneOf(item.role,
+      ['body','coating','region'] as const, '层角色');
+    const covers = item.covers === undefined ? undefined : (() => {
+      if (!Array.isArray(item.covers)) {
+        throw new Error('包覆关系须为层编号数组');
+      }
+      return item.covers.map((target) => identifier(target, '被包覆层编号'));
+    })();
     return {
-      kind: oneOf(item.kind, kinds, '术语类别'),
+      kind,
       code: identifier(item.code, '术语编号'),
       aliases: item.aliases.map((alias) => lineText(alias, '别名', 60)),
-      parent: item.parent === undefined ? undefined : identifier(item.parent, '上位术语')
+      parent: item.parent === undefined ? undefined : identifier(item.parent, '上位术语'),
+      role: kind === 'layer' ? role : undefined,
+      covers: kind === 'layer' ? covers : undefined
     };
   });
   if (!entries.some((entry) => entry.kind === 'part' && entry.code === 'item')) {

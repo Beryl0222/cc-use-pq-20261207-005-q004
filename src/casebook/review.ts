@@ -81,8 +81,15 @@ export function applyReview(report: AuditReport, review: ReviewRequest): Reviewe
     }
     for (const evidence of change.evidence) {
       const cert = right.get(evidence);
-      if (!cert || cert.part !== current.part || cert.feature !== current.feature) {
+      if (!cert || cert.feature !== current.feature) {
         throw new Error('复核证据需要属于同一部件和属性');
+      }
+      if (cert.part !== current.part) {
+        const link = current.links.find((item) => item.claimId === evidence);
+        // 只有核对时显式做过同案范围对齐或整体范围触达的跨部件证据可被复核选用。
+        if (!link || (!link.aligned && !link.crossPart)) {
+          throw new Error('复核证据需要属于同一部件和属性');
+        }
       }
     }
     proposed.set(change.claimId, change);

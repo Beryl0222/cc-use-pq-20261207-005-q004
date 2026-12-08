@@ -40,7 +40,8 @@ function sorted(report: AuditReport): RecordClaim[] {
 }
 
 function keyOf(claim: Claim): string {
-  return JSON.stringify([claim.part,claim.feature,claim.mode,claim.values,claim.unit,claim.range]);
+  return JSON.stringify([claim.part,claim.layer,claim.extent ?? 'complete',claim.blanket ?? false,
+    claim.feature,claim.mode,claim.values,claim.unit,claim.range]);
 }
 
 function evidenceFootprint(items: Claim[]): string {

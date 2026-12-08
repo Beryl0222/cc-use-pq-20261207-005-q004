@@ -1,14 +1,20 @@
 import { canonical } from './source.js';
 
-export const kinds = ['part', 'material', 'treatment', 'origin', 'appearance'] as const;
+import type { LayerRole } from '../claims/model.js';
+
+export const kinds = ['part', 'material', 'treatment', 'origin', 'appearance', 'layer'] as const;
 export type LexicalKind = typeof kinds[number];
-export type Feature = Exclude<LexicalKind, 'part'> | 'mass' | 'size';
+export type Feature = Exclude<LexicalKind, 'part' | 'layer'> | 'mass' | 'size';
 
 export interface Entry {
   kind: LexicalKind;
   code: string;
   aliases: string[];
   parent?: string;
+  /** 仅 layer 条目：该层是本体、覆层还是具名区域。 */
+  role?: LayerRole;
+  /** 仅 layer 条目：本层包覆的其他层编号（包覆关系）。 */
+  covers?: string[];
 }
 
 export interface Term {
@@ -62,11 +68,34 @@ export class Lexicon {
         continue;
       }
       const parent = this.byCode.get(entry.parent);
-      if (!parent || parent.kind !== entry.kind || entry.kind !== 'material') {
-        throw new Error('仅允许已登记材质之间的上下位关系 ' + entry.code);
+      if (!parent || parent.kind !== entry.kind) {
+        throw new Error('上下位关系无效：上位术语必须与条目同类 ' + entry.code);
       }
-      this.ancestors(entry.code);
+      if (entry.kind === 'material') {
+        this.ancestors(entry.code);
+      }
+      if (entry.kind === 'layer' && parent.kind !== 'layer') {
+        throw new Error('层的从属关系只能指向已登记的层 ' + entry.code);
+      }
     }
+    for (const entry of entries) {
+      if (entry.kind !== 'layer' || entry.covers === undefined) {
+        continue;
+      }
+      for (const target of entry.covers) {
+        const node = this.byCode.get(target);
+        if (!node || node.kind !== 'layer') {
+          throw new Error('包覆关系只能指向已登记的层 ' + entry.code);
+        }
+      }
+    }
+  }
+
+  /** 返回词表条目的副本，供层关系图等下游结构使用。 */
+  getEntries(): Entry[] {
+    return [...this.byCode.values()].map((entry) => ({
+      ...entry, aliases: [...entry.aliases], covers: entry.covers ? [...entry.covers] : undefined
+    }));
   }
 
   private insert(alias: string, entry: Entry): void {

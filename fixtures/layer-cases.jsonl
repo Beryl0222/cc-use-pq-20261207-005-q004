@@ -1,0 +1,10 @@
+{"caseId":"composite-exact-quote","listingVersion":"l-composite-1","certificateVersion":"c-composite-1","listing":"主石为石英、未经注胶，厚度 3 毫米","certificate":"芯材为玻璃，表层覆石英，底面局部注胶"}
+{"caseId":"composite-anchored","listingVersion":"l-composite-1","certificateVersion":"c-composite-2","listing":"主石为石英、未经注胶，厚度 3 毫米","certificate":"主石芯材为玻璃，表层覆石英，底面局部注胶"}
+{"caseId":"global-untreated-item","listingVersion":"l-rule-1","certificateVersion":"c-rule-1","listing":"本饰品整件未经处理。","certificate":"主石底面局部注胶。"}
+{"caseId":"global-untreated-any-part","listingVersion":"l-rule-1b","certificateVersion":"c-rule-1b","listing":"整件未经任何处理。","certificate":"配石表面见注胶，主石为玻璃。"}
+{"caseId":"surface-denial-vs-bottom","listingVersion":"l-rule-2","certificateVersion":"c-rule-2","listing":"主石表层未经注胶。","certificate":"主石底面局部注胶。"}
+{"caseId":"coating-only-cert","listingVersion":"l-rule-b","certificateVersion":"c-rule-b","listing":"主石材质为石英。","certificate":"主石表层覆石英。"}
+{"caseId":"layer-thickness-not-interchangeable","listingVersion":"l-rule-c","certificateVersion":"c-rule-c","listing":"主石厚度3毫米。","certificate":"主石覆层厚度0.1毫米。"}
+{"caseId":"same-layer-thickness-comparable","listingVersion":"l-rule-c2","certificateVersion":"c-rule-c2","listing":"主石覆层厚度0.2毫米。","certificate":"主石表层厚度0.2毫米。"}
+{"caseId":"unscoped-composite-listing","listingVersion":"l-rule-d","certificateVersion":"c-rule-d","listing":"主石为复合石英。","certificate":"主石为石英。"}
+{"caseId":"unscoped-composite-cert","listingVersion":"l-rule-d2","certificateVersion":"c-rule-d2","listing":"主石为石英。","certificate":"主石为石英复合材质。"}
